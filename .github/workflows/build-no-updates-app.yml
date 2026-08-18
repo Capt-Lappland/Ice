@@ -1,0 +1,42 @@
+name: Build Ice Without Updates
+
+on:
+  push:
+    branches:
+      - codex/build-no-updates-app
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build universal Release app
+        run: |
+          xcodebuild \
+            -project Ice.xcodeproj \
+            -scheme Ice \
+            -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Verify update support is absent
+        run: |
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release/Ice.app"
+          test ! -e "$app/Contents/Frameworks/Sparkle.framework"
+          ! plutil -p "$app/Contents/Info.plist" | grep -E 'SUFeedURL|SUPublicEDKey'
+
+      - name: Package app
+        run: |
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release/Ice.app"
+          codesign --force --deep --sign - "$app"
+          ditto -c -k --keepParent "$app" Ice.app.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ice-no-updates-app
+          path: Ice.app.zip
+          if-no-files-found: error
