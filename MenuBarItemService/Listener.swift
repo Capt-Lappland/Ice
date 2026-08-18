@@ -55,10 +55,18 @@ final class Listener {
     }
 
     /// Activates the listener without checking if it is already active.
+    ///
+    /// Signed release builds require peers from the same developer team. Ad-hoc
+    /// builds do not have a team identifier, so they use the service's default
+    /// connection policy instead.
     private func uncheckedActivate() throws {
-        listener = try XPCListener(service: name) { [weak self] request in
-            request.accept { message in
-                self?.handleMessage(message)
+        if #available(macOS 26.0, *), CodeSigningInfo.hasTeamIdentifier {
+            try uncheckedActivateWithSameTeamRequirement()
+        } else {
+            listener = try XPCListener(service: name) { [weak self] request in
+                request.accept { message in
+                    self?.handleMessage(message)
+                }
             }
         }
     }
@@ -73,11 +81,7 @@ final class Listener {
         Logger.default.debug("Activating listener")
 
         do {
-            if #available(macOS 26.0, *) {
-                try uncheckedActivateWithSameTeamRequirement()
-            } else {
-                try uncheckedActivate()
-            }
+            try uncheckedActivate()
         } catch {
             Logger.default.error("Failed to activate listener with error \(error)")
         }
