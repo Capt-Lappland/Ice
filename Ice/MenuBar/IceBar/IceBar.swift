@@ -37,6 +37,7 @@ final class IceBarPanel: NSPanel {
         self.isFloatingPanel = true
         self.animationBehavior = .none
         self.backgroundColor = .clear
+        self.isOpaque = false
         self.hasShadow = false
         self.level = .mainMenu + 1
         self.collectionBehavior = [.fullScreenAuxiliary, .ignoresCycle, .moveToActiveSpace]
@@ -46,7 +47,9 @@ final class IceBarPanel: NSPanel {
     func performSetup(with appState: AppState) {
         self.appState = appState
         configureCancellables()
-        colorManager.performSetup(with: self)
+        if #unavailable(macOS 26.0) {
+            colorManager.performSetup(with: self)
+        }
     }
 
     /// Configures the internal observers.
@@ -188,13 +191,15 @@ final class IceBarPanel: NSPanel {
 
         updateOrigin(for: screen)
 
-        // Color manager must be updated after updating the panel's origin,
-        // but before it is shown.
-        //
-        // Color manager handles frame changes automatically, but does so on
-        // the main queue, so we need to update manually once before showing
-        // the panel to prevent the color from flashing.
-        colorManager.updateAllProperties(with: frame, screen: screen)
+        if #unavailable(macOS 26.0) {
+            // Color manager must be updated after updating the panel's origin,
+            // but before it is shown.
+            //
+            // Color manager handles frame changes automatically, but does so on
+            // the main queue, so we need to update manually once before showing
+            // the panel to prevent the color from flashing.
+            colorManager.updateAllProperties(with: frame, screen: screen)
+        }
 
         orderFrontRegardless()
     }
@@ -318,13 +323,7 @@ private struct IceBarContentView: View {
 
     var body: some View {
         ZStack {
-            content
-                .frame(height: contentHeight)
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .menuBarItemContainer(appState: appState, colorInfo: colorManager.colorInfo)
-                .foregroundStyle(colorManager.colorInfo?.color.brightness ?? 0 > 0.67 ? .black : .white)
-                .clipShape(clipShape)
+            surface
                 .shadow(color: .black.opacity(shadowOpacity), radius: 2.5)
 
             if configuration.current.hasBorder {
@@ -338,6 +337,28 @@ private struct IceBarContentView: View {
         .frame(maxWidth: screen.frame.width)
         .fixedSize()
         .onFrameChange(update: $frame)
+    }
+
+    private var barContent: some View {
+        content
+            .frame(height: contentHeight)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
+    }
+
+    @ViewBuilder
+    private var surface: some View {
+        if #available(macOS 26.0, *) {
+            barContent
+                .foregroundStyle(.primary)
+                .clipShape(clipShape)
+                .glassEffect(.regular.interactive(), in: clipShape)
+        } else {
+            barContent
+                .menuBarItemContainer(appState: appState, colorInfo: colorManager.colorInfo)
+                .foregroundStyle(colorManager.colorInfo?.color.brightness ?? 0 > 0.67 ? .black : .white)
+                .clipShape(clipShape)
+        }
     }
 
     @ViewBuilder
