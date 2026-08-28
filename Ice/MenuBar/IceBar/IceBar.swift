@@ -350,9 +350,14 @@ private struct IceBarContentView: View {
     private var surface: some View {
         if #available(macOS 26.0, *) {
             barContent
-                .foregroundStyle(.primary)
+                .foregroundStyle(.white)
                 .clipShape(clipShape)
-                .glassEffect(.regular.interactive(), in: clipShape)
+                .glassEffect(
+                    .clear
+                        .tint(.black.opacity(0.12))
+                        .interactive(),
+                    in: clipShape
+                )
         } else {
             barContent
                 .menuBarItemContainer(appState: appState, colorInfo: colorManager.colorInfo)
