@@ -1,0 +1,52 @@
+name: Build Liquid Glass Ice Bar
+
+on:
+  push:
+    branches:
+      - codex/build-liquid-glass-ice-bar
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show build environment
+        run: |
+          sw_vers
+          xcodebuild -version
+
+      - name: Build universal Release app
+        run: |
+          xcodebuild \
+            -project Ice.xcodeproj \
+            -scheme Ice \
+            -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Verify app contents
+        run: |
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release/Ice.app"
+          test -e "$app/Contents/XPCServices/MenuBarItemService.xpc"
+          test -e "$app/Contents/Frameworks/Sparkle.framework"
+          test -n "$(plutil -extract SUFeedURL raw "$app/Contents/Info.plist")"
+          test -n "$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")"
+          lipo -info "$app/Contents/MacOS/Ice"
+          lipo -info "$app/Contents/XPCServices/MenuBarItemService.xpc/Contents/MacOS/MenuBarItemService"
+
+      - name: Package ad-hoc signed app
+        run: |
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release/Ice.app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          ditto -c -k --keepParent "$app" Ice.app.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ice-liquid-glass-app
+          path: Ice.app.zip
+          if-no-files-found: error
