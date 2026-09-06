@@ -354,7 +354,7 @@ private struct IceBarContentView: View {
                 .clipShape(clipShape)
                 .glassEffect(
                     .clear
-                        .tint(.black.opacity(0.12))
+                        .tint(.black.opacity(0.45))
                         .interactive(),
                     in: clipShape
                 )
