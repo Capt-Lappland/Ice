@@ -351,13 +351,12 @@ private struct IceBarContentView: View {
         if #available(macOS 26.0, *) {
             barContent
                 .foregroundStyle(.white)
+                .background {
+                    clipShape
+                        .fill(.black.opacity(0.60))
+                }
                 .clipShape(clipShape)
-                .glassEffect(
-                    .clear
-                        .tint(.black.opacity(0.45))
-                        .interactive(),
-                    in: clipShape
-                )
+                .glassEffect(.clear.interactive(), in: clipShape)
         } else {
             barContent
                 .menuBarItemContainer(appState: appState, colorInfo: colorManager.colorInfo)
